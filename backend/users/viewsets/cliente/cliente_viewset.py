@@ -30,10 +30,22 @@ class ClienteViewSet(viewsets.ModelViewSet):
         else:
             return Cliente.objects.none()
 
+    def initialize_request(self, request, *args, **kwargs):
+        method = request.method.lower()
+        self.action = (
+            'metadata' if method == 'options' else self.action_map.get(method)
+        )
+        return super().initialize_request(request, *args, **kwargs)
+
     def get_permissions(self):
-        if self.action == 'create':
+        if getattr(self, 'action', None) == 'create':
             return [permissions.AllowAny()]
         return super().get_permissions()
+
+    def get_authenticators(self):
+        if getattr(self, 'action', None) == 'create':
+            return []
+        return super().get_authenticators()
 
     def perform_create(self, serializer):
         barbearia_id = self.request.data.get('barbearia')

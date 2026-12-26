@@ -42,16 +42,20 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
         throw new Error('Token de acesso não encontrado.')
     }
 
-    const headers =
-        options.body instanceof FormData
-            ? { Authorization: `Bearer ${accessToken}`, ...options.headers }
-            : {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${accessToken}`,
-                  ...options.headers,
-              }
+    const buildHeaders = (token: string): Headers => {
+        const headers = new Headers(options.headers)
+        headers.set('Authorization', `Bearer ${token}`)
 
-    let response = await fetch(fullUrl, { ...options, headers })
+        if (options.body instanceof FormData) {
+            headers.delete('Content-Type')
+        } else {
+            headers.set('Content-Type', 'application/json')
+        }
+
+        return headers
+    }
+
+    let response = await fetch(fullUrl, { ...options, headers: buildHeaders(accessToken) })
 
     if (response.status === 401 && refreshToken) {
         console.warn(`Token expirado (${tokenKey}), tentando renovar...`)
@@ -65,24 +69,23 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
 
         if (refreshResponse.ok) {
             const refreshData = await refreshResponse.json()
-            accessToken = refreshData.access
-            sessionStorage.setItem(tokenKey, refreshData.access)
+            const refreshedAccessToken = refreshData.access
+            if (typeof refreshedAccessToken !== 'string' || !refreshedAccessToken) {
+                throw new Error('Resposta inválida ao renovar token.')
+            }
+
+            accessToken = refreshedAccessToken
+            sessionStorage.setItem(tokenKey, refreshedAccessToken)
             if (refreshData.refresh) {
                 sessionStorage.setItem(refreshKey, refreshData.refresh)
             }
 
-            console.log(`Novo accessToken gerado: ${accessToken}`)
+            console.log(`Novo accessToken gerado: ${refreshedAccessToken}`)
 
-            const retryHeaders =
-                options.body instanceof FormData
-                    ? { Authorization: `Bearer ${accessToken}`, ...options.headers }
-                    : {
-                          'Content-Type': 'application/json',
-                          Authorization: `Bearer ${accessToken}`,
-                          ...options.headers,
-                      }
-
-            response = await fetch(fullUrl, { ...options, headers: retryHeaders })
+            response = await fetch(fullUrl, {
+                ...options,
+                headers: buildHeaders(refreshedAccessToken),
+            })
         } else {
             console.error('Erro ao renovar token:', await refreshResponse.text())
             sessionStorage.removeItem(tokenKey)

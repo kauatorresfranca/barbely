@@ -456,10 +456,7 @@ const AgendaGrafico = () => {
                         </S.ArrowButton>
                     </S.DateNavigator>
                 </S.Filtro>
-                <S.CriarAgendamento
-                    onClick={openCreateModal}
-                    disabled={funcionarios.length === 0 || servicos.length === 0}
-                >
+                <S.CriarAgendamento onClick={openCreateModal}>
                     Criar Agendamento
                 </S.CriarAgendamento>
             </S.MeusAgendamentosHeader>
